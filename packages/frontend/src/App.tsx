@@ -17,6 +17,8 @@ const FavoritesPage = lazy(() => import('./pages/FavoritesPage').then(m => ({ de
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage').then(m => ({ default: m.DiagnosticsPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 
 function PageLoader() {
@@ -48,8 +50,8 @@ export default function App() {
               <Route path="/favorites" element={<Suspense fallback={<PageLoader />}><FavoritesPage /></Suspense>} />
               <Route path="/diagnostics" element={<Suspense fallback={<PageLoader />}><DiagnosticsPage /></Suspense>} />
               <Route path="/settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
-              <Route path="/login" element={<Suspense fallback={<PageLoader />}><HomePage /></Suspense>} />
-              <Route path="/register" element={<Suspense fallback={<PageLoader />}><HomePage /></Suspense>} />
+              <Route path="/login" element={<Suspense fallback={<PageLoader />}><LoginPage /></Suspense>} />
+              <Route path="/register" element={<Suspense fallback={<PageLoader />}><RegisterPage /></Suspense>} />
               <Route path="*" element={<Suspense fallback={<PageLoader />}><NotFoundPage /></Suspense>} />
             </Route>
           </Routes>

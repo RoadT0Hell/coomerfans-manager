@@ -43,7 +43,7 @@ export function ModelDetail() {
   const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [isSelectingCategory, setIsSelectingCategory] = useState(false);
-  const [refreshMode, setRefreshMode] = useState<'FAST' | 'FULL'>('FAST');
+  const [refreshMode, setRefreshMode] = useState<'FAST' | 'FULL'>('FULL');
   const [refreshProgress, setRefreshProgress] = useState<{
     active: boolean;
     current: number;

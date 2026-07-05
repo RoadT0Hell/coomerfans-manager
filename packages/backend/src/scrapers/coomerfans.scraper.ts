@@ -138,8 +138,10 @@ function mediaCandidates(rawValue: string) {
 
 function isContentMediaUrl(url: string) {
   if (url.includes('/istorage/')) return false;
-  return /(storage|\/data\/).*\.(jpg|jpeg|png|webp|gif|mp4|webm|mov|m3u8)(?:$|\?)/i.test(url)
-    || /\.(jpg|jpeg|png|webp|gif|mp4|webm|mov|m3u8)(?:$|\?)/i.test(url);
+  if (url.includes('/avatar.svg')) return false;
+  return /(storage|\/data\/|\/videos?\/|\/content\/|\/media\/|\/dl\/|\/download\/).*\.(jpg|jpeg|png|webp|gif|mp4|webm|mov|m3u8)(?:$|\?)/i.test(url)
+    || /\.(mp4|webm|mov|m3u8)(?:$|\?)/i.test(url)
+    || /\.(jpg|jpeg|png|webp|gif)(?:$|\?)/i.test(url);
 }
 
 function canonicalMediaUrl(url: string) {
@@ -167,12 +169,22 @@ function collectMedia(html: string) {
     }
   };
 
-  for (const match of html.matchAll(/<(img|source|video|a)[^>]+?\s(?:src|href|poster|data-src|srcset)=["']([^"']+)["'][^>]*>/gi)) {
+  for (const match of html.matchAll(/<(img|source|video|a)[^>]+?\s(?:src|href|poster|data-src|srcset|data-video|data-url)=["']([^"']+)["'][^>]*>/gi)) {
     addUrl(match[2], match[1].toLowerCase());
   }
 
   for (const match of html.matchAll(/https?:\/\/[^"'<>\s]+\.(?:jpg|jpeg|png|webp|gif|mp4|webm|mov|m3u8)(?:\?[^"'<>\s]*)?/gi)) {
     addUrl(match[0]);
+  }
+
+  for (const match of html.matchAll(/https?:\/\/[^"'<>\s]+\/(?:videos?|content|media|dl|download)\/[^"'<>\s]+/gi)) {
+    const url = match[0];
+    if (/\.(?:jpg|jpeg|png|webp|gif|mp4|webm|mov|m3u8)(?:$|\?)/i.test(url)) {
+      addUrl(url);
+    } else {
+      const key = canonicalMediaUrl(url);
+      urls.set(key, { url: key, type: 'VIDEO' });
+    }
   }
 
   return Array.from(urls.values());

@@ -134,7 +134,7 @@ export async function syncModels(req: Request, res: Response) {
 
 export async function refreshModelPosts(req: Request, res: Response) {
   const maxPages = Math.max(1, Math.min(Number(req.body?.pages ?? req.query.pages) || 10, 50));
-  const mode = String(req.body?.mode ?? req.query.mode ?? 'FAST').toUpperCase() === 'FULL' ? 'FULL' : 'FAST';
+  const mode = String(req.body?.mode ?? req.query.mode ?? 'FULL').toUpperCase() === 'FULL' ? 'FULL' : 'FAST';
   const model = await prisma.model.findUnique({
     where: { slug: req.params.slug },
     select: {

@@ -538,3 +538,117 @@ function downloadSegment(
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+let playwrightBrowser: import('playwright').Browser | null = null;
+
+async function getPlaywrightContext() {
+  const { chromium } = await import('playwright');
+  if (!playwrightBrowser) {
+    playwrightBrowser = await chromium.launch({ headless: true });
+  }
+  const context = await playwrightBrowser.newContext({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
+  });
+  // Visit main site first to establish session/cookies
+  const mainPage = await context.newPage();
+  try {
+    await mainPage.goto('https://coomerfans.com/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  } catch {
+    // continue even if main page fails
+  }
+  await mainPage.close();
+  return context;
+}
+
+export async function downloadToFileViaPlaywright(
+  url: string,
+  filePath: string,
+  onProgress: (progress: FileDownloadProgress) => void,
+  options: DownloadToFileOptions = {},
+): Promise<FileDownloadResult> {
+  const startedAt = Date.now();
+  const tempPath = `${filePath}.part`;
+  let downloadedBytes = 0;
+  let totalBytes: number | null = null;
+
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+
+  const context = await getPlaywrightContext();
+  const page = await context.newPage();
+
+  return new Promise<FileDownloadResult>((resolve, reject) => {
+    let aborted = false;
+    let resolved = false;
+
+    const cleanup = () => {
+      if (aborted) return;
+      aborted = true;
+      page.close().catch(() => {});
+    };
+
+    const resolveOnce = (result: FileDownloadResult) => {
+      if (!resolved) { resolved = true; cleanup(); resolve(result); }
+    };
+    const rejectOnce = (err: Error) => {
+      if (!resolved) { resolved = true; cleanup(); reject(err); }
+    };
+
+    page.on('response', async (response) => {
+      if (resolved || aborted) return;
+      const requestUrl = response.url();
+      // Match by pathname to identify the video response
+      if (!requestUrl.includes(url.split('?')[0].split('#')[0])) return;
+
+      const status = response.status();
+      const contentType = response.headers()['content-type'] || '';
+      const length = Number(response.headers()['content-length']) || 0;
+      totalBytes = length > 0 ? length : null;
+
+      options.onDiagnostic?.({
+        phase: 'playwright-response',
+        url: requestUrl,
+        status,
+        contentType,
+        contentLength: totalBytes,
+      });
+
+      if (status < 200 || status >= 300) {
+        rejectOnce(new Error(`Playwright HTTP ${status}`));
+        return;
+      }
+
+      try {
+        const buffer = await response.body();
+        if (resolved || aborted) return;
+        downloadedBytes = buffer.length;
+        fs.writeFileSync(tempPath, buffer);
+        if (fs.existsSync(filePath)) fs.rmSync(filePath, { force: true });
+        fs.renameSync(tempPath, filePath);
+        const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
+        onProgress({
+          progress: 100,
+          downloadedBytes,
+          totalBytes,
+          speed: downloadedBytes / elapsed,
+        });
+        resolveOnce({ filePath, fileSize: downloadedBytes, averageSpeed: downloadedBytes / elapsed, totalBytes });
+      } catch (err) {
+        rejectOnce(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+
+    page.goto(url, { waitUntil: 'commit', timeout: 120000 }).catch((err) => {
+      rejectOnce(err instanceof Error ? err : new Error(String(err)));
+    });
+  });
+}
+
+export async function isPlaywrightVideoDownloadAvailable() {
+  try {
+    const context = await getPlaywrightContext();
+    await context.close();
+    return true;
+  } catch {
+    return false;
+  }
+}

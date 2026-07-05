@@ -1,7 +1,7 @@
 import { Job } from 'bullmq';
 import path from 'path';
 import { getPrisma } from '../db';
-import { downloadToFileSegmented } from './download-utils';
+import { downloadToFileSegmented, downloadToFileViaPlaywright, isPlaywrightVideoDownloadAvailable } from './download-utils';
 import { enqueueIdmDownload, isIdmAvailable } from './idm-utils';
 import { formatDiagnostic, refreshDownloadMediaUrl } from './download-recovery';
 import { refreshDownloadJobStatus } from './download-job-status';
@@ -154,6 +154,20 @@ export async function downloadVideoProcessor(job: Job<VideoDownloadData>) {
             averageSpeed: idmResult.averageSpeed,
             totalBytes: idmResult.fileSize || null,
           };
+          break;
+        }
+        // Fallback to Playwright when server returns 403 (anti-hotlinking)
+        if (String(error?.message || '').includes('HTTP 403') && await isPlaywrightVideoDownloadAvailable().catch(() => false)) {
+          track(`Fallback Playwright: ${error?.message || 'erro'}`);
+          result = await downloadToFileViaPlaywright(
+            currentUrl,
+            storagePath,
+            (progress) => { job.updateProgress(progress).catch(() => {}); },
+            {
+              expectedType: 'VIDEO',
+              onDiagnostic: (event) => track(`${event.phase} ${event.status || ''} ${event.contentType || ''}`.trim()),
+            },
+          );
           break;
         }
         throw error;
